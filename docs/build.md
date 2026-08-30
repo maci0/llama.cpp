@@ -395,6 +395,22 @@ You can download it from your Linux distro's package manager or from here: [ROCm
 The environment variable [`HIP_VISIBLE_DEVICES`](https://rocm.docs.amd.com/en/latest/understand/gpu_isolation.html#hip-visible-devices) can be used to specify which GPU(s) will be used.
 If your GPU is not officially supported you can use the environment variable [`HSA_OVERRIDE_GFX_VERSION`] set to a similar GPU, for example 10.3.0 on RDNA2 (e.g. gfx1030, gfx1031, or gfx1035) or 11.0.0 on RDNA3. Note that [`HSA_OVERRIDE_GFX_VERSION`] is [not supported on Windows](https://github.com/ROCm/ROCm/issues/2654)
 
+### Performance Tuning on Linux
+
+Desktop Linux systems often default to dynamic CPU frequency governors (`powersave`) and automatic GPU clock throttling (`auto`). Because autoregressive token generation dispatches hundreds of micro-kernels per token, host CPU frequency transition lag and GPU memory clock down-stepping can introduce significant dispatch bubble latency.
+
+To achieve maximum and stable throughput on AMD GPUs:
+
+```bash
+# 1. Set host CPU governor to performance (reduces kernel enqueue latency)
+sudo sh -c 'echo performance | tee /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor'
+
+# 2. Lock GPU memory and shader clocks to high state (prevents MCLK power-state drops)
+sudo rocm-smi --setperflevel high
+```
+
+Setting the power profile to compute mode (`echo 5 > /sys/class/drm/cardX/device/pp_power_profile_mode`) is also recommended for long continuous generation sessions.
+
 ### Unified Memory
 
 On Linux it is possible to use unified memory architecture (UMA) to share main memory between the CPU and integrated GPU by setting environment variable `GGML_CUDA_ENABLE_UNIFIED_MEMORY=1`. However, this hurts performance for non-integrated GPUs (but enables working with integrated GPUs).
